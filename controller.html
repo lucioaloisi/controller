@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Volante</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#10131a;color:#f4f1ea;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#m{position:fixed;inset:0;display:flex}
+.pd{flex:1;display:flex;align-items:center;justify-content:center;font-size:7vmin;font-weight:700}
+#br{background:#7a1f2b}#ga{background:#1f7a3a}.pd.on{filter:brightness(1.7)}
+#mid{width:36%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vmin;padding:2vmin;box-sizing:border-box;text-align:center}
+button{font:inherit;font-size:5vmin;padding:2vmin 4vmin;border:.6vmin solid #ffb81c;border-radius:2vmin;background:#1b2030;color:inherit}
+#bar{width:90%;height:3vmin;background:#1b2030;border-radius:2vmin;position:relative}
+#dot{position:absolute;top:0;left:50%;width:3vmin;height:3vmin;margin-left:-1.5vmin;border-radius:50%;background:#ffb81c}
+#e1,#e2{font-size:3.6vmin;padding:1.5vmin 2.5vmin}#st{font-size:4vmin}#nm{font-size:5vmin;font-weight:700}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#10131a;z-index:9}
+</style></head><body oncontextmenu="return false">
+<div id="start"><button id="s">Tocca per collegare</button></div>
+<div id="m">
+ <div class="pd" id="br">FRENO</div>
+ <div id="mid"><div id="nm"></div><div id="st">…</div><div id="bar"><div id="dot"></div></div><button id="z">Azzera</button><button id="iv">⇄ Inverti sterzo</button><div><button id="e1">Riparti</button> <button id="e2">Spara</button></div></div>
+ <div class="pd" id="ga">GAS</div>
+</div>
+<script>
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),H=q.get('h'),P=+q.get('p');
+let conn,ax=0,ay=9.8,ang=0,zero=0,inv=1,g=0,b=0,rdy=0,got=0,e1=0,e2=0;
+const wrap=d=>((d+540)%360)-180;
+function onM(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;got=1;
+ ax+=(a.x-ax)*.3;ay+=(a.y-ay)*.3;ang=Math.atan2(-ax,ay)*180/Math.PI}
+function pad(id,f){const el=$(id);
+ el.addEventListener('pointerdown',e=>{f(1);el.classList.add('on')});
+ ['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,()=>{f(0);el.classList.remove('on')}))}
+pad('#ga',v=>g=v);pad('#br',v=>b=v);pad('#e1',v=>e1=v);pad('#e2',v=>e2=v);
+$('#z').onclick=()=>{zero=ang;rdy=1};
+$('#iv').onclick=()=>{inv=-inv};
+$('#s').onclick=async()=>{
+ $('#start').style.display='none';
+ try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
+ try{navigator.wakeLock.request('screen')}catch(e){}
+ try{if(DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
+ addEventListener('devicemotion',onM);
+ const pe=new Peer();
+ pe.on('open',()=>{
+  conn=pe.connect(H,{metadata:{p:P}});
+  conn.on('open',()=>{$('#st').textContent='Collegato';setInterval(send,33)});
+  conn.on('data',d=>{if(d.name)$('#nm').textContent=d.name});
+  conn.on('close',()=>$('#st').textContent='Disconnesso')});
+ pe.on('error',e=>$('#st').textContent='Errore: '+e.type);
+ setTimeout(()=>{if(!got)$('#st').textContent='Sensori non disponibili'},3000);
+};
+function send(){
+ const a=wrap(ang-zero)*inv;
+ $('#dot').style.left=(50+Math.max(-45,Math.min(45,a/45*45)))+'%';
+ conn.send({a:Math.round(a*10)/10,g,b,r:rdy,e1,e2});rdy=0;
+}
+</script></body></html>
